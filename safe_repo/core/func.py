@@ -115,19 +115,19 @@ async def gen_link(app,chat_id):
    return link
 
 async def subscribe(app, message):
-    # Channel posts and anonymous-admin/service messages have no sender user;
-    # force-subscribe applies only to private/user-originated requests.
-    if not getattr(message, "from_user", None):
+    # Channel posts and anonymous-admin messages have no user sender; they
+    # must not trigger force-subscribe membership checks or configuration errors.
+    sender = getattr(message, "from_user", None)
+    if sender is None:
         return 0
-    # Owner is never blocked by force-subscribe. This also prevents the old
-    # repository channel from appearing for the owner.
-    if message.from_user and message.from_user.id in OWNER_ID:
+    # Owner is never blocked by force-subscribe.
+    if sender.id in OWNER_ID:
         return 0
 
     missing = []
     for update_channel in CHANNEL_IDS:
         try:
-            member = await app.get_chat_member(update_channel, message.from_user.id)
+            member = await app.get_chat_member(update_channel, sender.id)
             if member is None:
                 raise RuntimeError("Telegram returned no membership record")
             status_text = str(getattr(member, "status", "")).lower()
